@@ -57,7 +57,10 @@ def test_los_enlaces_locales_apuntan_a_archivos_del_sitio(sitio):
 def test_las_figuras_tienen_texto_alternativo(sitio):
     _, html = sitio
     imagenes = re.findall(r"<img [^>]*>", html)
-    assert len(imagenes) == len(pagina.FIGURAS)
+    esperadas = len(pagina.FIGURAS) + sum(
+        (pagina.RESULTADOS / n).is_file() for n in pagina.FIGURAS_FB
+    )
+    assert len(imagenes) == esperadas
     for img in imagenes:
         assert re.search(r'alt="[^"]{20,}"', img), img
 
@@ -174,6 +177,8 @@ def resultados_con(tmp_path: Path, *archivos: str) -> Path:
     """Copia de ``resultados/`` con los archivos de ejemplo de la fuerza bruta indicados."""
     carpeta = tmp_path / "resultados"
     shutil.copytree(pagina.RESULTADOS, carpeta)
+    for nombre in (pagina.CALIDAD, pagina.BENCHMARK, *pagina.FIGURAS_FB):
+        (carpeta / nombre).unlink(missing_ok=True)
     for nombre in archivos:
         shutil.copy2(EJEMPLO_FB / nombre, carpeta / nombre)
     return carpeta
