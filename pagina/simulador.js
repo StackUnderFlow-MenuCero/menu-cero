@@ -441,6 +441,8 @@
   const plantillaVisor = resultado.innerHTML;
   let visor = null;
   let ultimo = null; // datos de la última simulación, para el paso 5
+  let simulado = null; // el restaurante y la fecha con que se corrió, para el paso a paso
+  let explicacion = null;
   let python = null;
   let vorazNombre = "";
 
@@ -502,6 +504,9 @@
     if (visor) visor.destruir();
     visor = null;
     ultimo = null;
+    simulado = null;
+    cerrarExplicacion();
+    llamadoExplica.hidden = true;
     resultado.hidden = true;
     $("#sim-desactualizado").hidden = true;
     $("#sim-resumen-resultado").textContent = "Todavía no hay resultados: arma el restaurante y pulsa «Simular».";
@@ -524,7 +529,8 @@
     // Deja que el navegador pinte «Simulando…» antes de ocupar el hilo con Python.
     setTimeout(() => {
       const inicio = performance.now();
-      const datos = llamar({ accion: "simular", restaurante: actual(), hoy: hoy() });
+      const corrida = { restaurante: copia(actual()), hoy: hoy() };
+      const datos = llamar({ accion: "simular", ...corrida });
       const ms = performance.now() - inicio;
       botonSimular.disabled = false;
       if (!datos) {
@@ -533,6 +539,8 @@
       }
       if (visor) visor.destruir();
       ultimo = datos;
+      simulado = corrida;
+      cerrarExplicacion();
       const listo = `${datos.fechas.length} días de A y B con el ${datos.voraz}, en ${numero(ms / 1000, 2)} s.`;
       estadoPython("listo", `Listo: ${listo}`);
       $("#sim-resumen-resultado").textContent = `${actual().nombre || "Sin nombre"}: ${listo}`;
@@ -542,7 +550,48 @@
       resultado.innerHTML = plantillaVisor;
       resultado.hidden = false;
       visor = window.MenuCeroVisor.montar(resultado.querySelector(".visor"), datos);
+      llamadoExplica.hidden = !window.MenuCeroExplicacion;
     }, 30);
+  });
+
+  // --- 5. el voraz paso a paso ------------------------------------------------------------------
+  // Explica la corrida que se ve en los resultados: usa el restaurante y la fecha con que se
+  // simuló, aunque después se hayan cambiado los datos.
+
+  const llamadoExplica = $("#sim-explica-llamado");
+  const zonaExplica = $("#sim-explica");
+  const botonExplicar = $("#sim-explicar");
+  const textoExplicar = botonExplicar.textContent.trim();
+
+  function etiquetaExplicar(abierto) {
+    botonExplicar.innerHTML = icono(abierto ? "x" : "play") + (abierto ? "Ocultar el paso a paso" : textoExplicar);
+    botonExplicar.setAttribute("aria-expanded", String(abierto));
+  }
+
+  function cargarDia(dia) {
+    if (!simulado) return null;
+    return llamar({ accion: "explicar", ...simulado, dia });
+  }
+
+  function cerrarExplicacion() {
+    if (explicacion) explicacion.destruir();
+    explicacion = null;
+    zonaExplica.hidden = true;
+    etiquetaExplicar(false);
+  }
+
+  botonExplicar.addEventListener("click", () => {
+    if (explicacion) {
+      cerrarExplicacion();
+      llamadoExplica.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const datos = cargarDia(1);
+    if (!datos) return;
+    zonaExplica.hidden = false;
+    explicacion = window.MenuCeroExplicacion.montar(zonaExplica, datos, { fechas: ultimo.fechas, cargar: cargarDia });
+    etiquetaExplicar(true);
+    zonaExplica.scrollIntoView({ block: "start", behavior: "smooth" });
   });
 
   botonCSV.addEventListener("click", () => {

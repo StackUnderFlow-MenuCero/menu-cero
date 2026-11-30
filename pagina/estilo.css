@@ -841,6 +841,258 @@ select { appearance: none; padding-right: 36px; background-image: url("data:imag
 #sim-resultado { margin-top: var(--s4); }
 #sim-resultado[hidden] { display: none; }
 
+/* El voraz paso a paso (paso 5, explicacion.js). */
+.explica-llamado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  margin-top: var(--s4);
+  padding: var(--s3);
+  background: var(--accent-light);
+  border: 1px solid #cfe6bd;
+  border-radius: var(--radius-lg);
+}
+.explica-llamado[hidden], .explica[hidden] { display: none; }
+.explica-llamado > div { flex: 1 1 24rem; }
+.explica-llamado h3 { margin: 0 0 6px; color: var(--text-primary); }
+.explica-llamado p { margin: 0; color: var(--text-secondary); }
+
+.explica {
+  --riesgo: #e39a2d;
+  --reservado: #d6d6d6;
+  margin-top: var(--s3);
+  padding: var(--s3);
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  scroll-margin-top: 6rem;
+}
+.explica-cabeza { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s2); }
+.explica-dia { min-width: 14rem; flex: 0 1 16rem; }
+.explica-pasos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 4px; list-style: none; background: var(--bg-muted); border-radius: var(--radius-md); }
+.explica-pasos button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  font: 500 14px/1.2 var(--font-body);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.explica-pasos button:hover { color: var(--text-primary); }
+.explica-pasos button[aria-current] { background: var(--bg-page); color: var(--text-primary); font-weight: 600; box-shadow: var(--shadow-sm); }
+.explica-num {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--bg-page);
+  font-size: 12px;
+  font-weight: 600;
+}
+.explica-pasos .hecho .explica-num { background: var(--accent-light); border-color: var(--accent); color: var(--accent-strong); }
+.explica-pasos [aria-current] .explica-num { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-fg); }
+
+.explica-cuerpo { margin-top: var(--s3); }
+.explica-cuerpo:focus { outline: none; }
+.explica-cuerpo.entrando, .explica-turno.entrando { animation: explica-entrar 0.35s ease both; }
+@keyframes explica-entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes explica-aparecer { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes explica-resaltar { from { background: var(--accent-light); } to { background: transparent; } }
+
+.explica-intro { max-width: var(--prosa); }
+.explica-intro h4 { margin: 4px 0 10px; font-size: 22px; color: var(--text-primary); }
+.explica-intro p { margin: 8px 0; color: var(--text-secondary); }
+.explica-etiqueta { margin: 0; font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-strong); }
+.explica-formula {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--text-primary) !important;
+}
+.explica-nota { color: var(--text-muted); font-size: 14px; margin: 12px 0 0; }
+.explica-vacio { color: var(--text-muted); font-style: italic; }
+.explica-sub { margin: var(--s4) 0 4px; font-size: 16px; color: var(--text-primary); }
+.explica-leyenda { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: var(--s2) 0 0; font-size: 13.5px; color: var(--text-secondary); }
+.explica-leyenda span { display: inline-flex; align-items: center; gap: 8px; }
+.muestra { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
+.muestra.reservado { background: var(--reservado); }
+.muestra.riesgo { background: var(--riesgo); }
+
+/* Filas: nombre · dato · barra · cuenta. */
+.explica-lista { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+.explica-lista li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.1fr) minmax(7rem, 0.9fr) minmax(6rem, 1.4fr) minmax(10rem, 1.2fr);
+  align-items: center;
+  gap: 6px var(--s2);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  animation: explica-aparecer 0.4s ease both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+.explica-lista li:last-child { border-bottom: none; }
+.explica-lista li.sin-riesgo { color: var(--text-muted); }
+.explica-nombre { font-weight: 500; color: var(--text-primary); }
+.explica-dato { font-size: 13.5px; color: var(--text-muted); }
+.explica-cifra { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.explica-cifra strong { color: var(--text-primary); }
+.explica-barra { display: flex; height: 12px; border-radius: var(--radius-pill); background: var(--bg-muted); overflow: hidden; }
+.explica-barra > span { display: block; height: 100%; width: 0; transition: width 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.explica-lista li .explica-barra > span { transition-delay: calc(var(--i, 0) * 45ms + 150ms); }
+.explica-barra .p { background: linear-gradient(90deg, var(--accent), var(--accent-strong)); }
+.explica-barra .reservado { background: var(--reservado); }
+.explica-barra .riesgo { background: var(--riesgo); }
+.explica-barra .puntaje { background: var(--accent); }
+.explica-barra .rescatado { background: var(--accent); transition-delay: 0s !important; }
+
+.explica-fichas { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--s2) 0 0; padding: 0; list-style: none; }
+.explica-fichas li {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-page);
+  font-size: 14px;
+  animation: explica-entrar 0.35s ease both;
+  animation-delay: calc(var(--i, 0) * 60ms + 200ms);
+}
+.explica-fichas small { display: block; font-size: 12px; color: var(--text-muted); }
+.explica-orden {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--riesgo);
+  color: #3d2600;
+  font-size: 12.5px;
+  font-weight: 700;
+  justify-self: start;
+}
+
+/* Paso 3: una tarjeta por platillo. */
+.explica-recetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 12px; margin: var(--s3) 0 0; padding: 0; list-style: none; }
+.explica-receta {
+  padding: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  animation: explica-entrar 0.35s ease both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+.explica-receta .explica-barra > span { transition-delay: calc(var(--i, 0) * 50ms + 200ms); }
+.explica-receta.cero, .explica-receta.fuera { background: var(--bg-subtle); }
+.explica-receta.fuera .explica-receta-cabeza strong { color: var(--text-muted); }
+.explica-receta-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.explica-receta-cabeza strong { color: var(--text-primary); }
+.explica-tipo { flex: none; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; background: var(--bg-muted); color: var(--text-secondary); }
+.explica-tipo.secundaria { background: var(--accent-light); color: var(--accent-strong); }
+.explica-suma { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 10px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.explica-suma span:not(.op) { padding: 2px 8px; border-radius: var(--radius-sm); background: var(--bg-muted); color: var(--text-secondary); }
+.explica-suma .op { color: var(--text-muted); }
+.explica-suma strong { font-size: 15px; color: var(--text-primary); }
+.explica-motivo { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+
+/* Paso 4: controles, turno actual, lista L y menú. */
+.explica-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--s3); margin-top: var(--s3); padding: 12px var(--s2); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-subtle); }
+.explica-controles .visor-pasos button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.explica-contador { margin: 0; min-width: 9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.explica-turno {
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--accent-light);
+  min-height: 7.5rem;
+}
+.explica-turno p { margin: 6px 0; color: var(--text-secondary); }
+.explica-turno strong { color: var(--text-primary); }
+.explica-intentos { margin: 10px 0 0; padding: 0; list-style: none; }
+.explica-intentos li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  margin-top: 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  font-size: 14px;
+  animation: explica-aparecer 0.35s ease both;
+}
+.explica-intentos li:nth-child(2) { animation-delay: 0.25s; }
+.explica-intentos li:nth-child(3) { animation-delay: 0.5s; }
+.explica-intentos li:nth-child(n + 4) { animation-delay: 0.75s; }
+.explica-intento-receta { min-width: 11rem; }
+.explica-intento-receta small { display: block; color: var(--text-muted); font-size: 12px; }
+.explica-intento-cuenta { flex: 1 1 18rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.explica-intento-cuenta .decide { color: var(--text-primary); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.explica-intento-cuenta .suma { color: var(--accent-strong); }
+.explica-intento-cuenta .nada { color: var(--text-muted); }
+.explica-cierre { font-size: 14px; }
+
+.explica-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--s3); margin-top: var(--s3); }
+.explica-dos .tarjeta:hover { border-color: var(--border); }
+.explica-dos h5 { margin: 0 0 8px; font-size: 15px; color: var(--text-primary); }
+.explica-l li { grid-template-columns: auto minmax(8.5rem, 1.4fr) minmax(4rem, 1fr) 7.5rem; animation: none; padding: 7px 0; transition: background-color 0.3s ease; }
+.explica-l li.actual { background: var(--accent-light); border-radius: var(--radius-sm); }
+.explica-l li.completo .explica-orden { background: var(--accent); color: #fff; }
+.explica-l .explica-cifra { text-align: right; font-size: 13px; white-space: nowrap; }
+.explica-menu { list-style: none; margin: 0; padding: 0; }
+.explica-menu li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: 8px 6px; border-bottom: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius-sm); }
+.explica-menu li small { color: var(--text-muted); font-size: 12px; margin-left: 6px; }
+.explica-menu li strong { font-variant-numeric: tabular-nums; }
+.explica-menu li.nuevo { animation: explica-resaltar 1.6s ease both; }
+.explica-menu li.nuevo strong { color: var(--accent-strong); }
+.explica-menu .mas { margin-right: 10px; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--accent-light); color: var(--accent-strong); font-size: 12px; font-weight: 600; }
+.explica-total { margin: 10px 0 0; font-size: 14px; color: var(--text-muted); text-align: right; }
+
+.explica-final {
+  margin-top: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--bg-page);
+  animation: explica-entrar 0.4s ease both;
+}
+.explica-final[hidden] { display: none; }
+.explica-final h5 { margin: 0 0 8px; font-size: 18px; color: var(--text-primary); }
+.explica-final p { margin: 8px 0; color: var(--text-secondary); }
+.explica-coincide { display: flex; align-items: center; gap: 8px; color: var(--hecho) !important; font-weight: 500; }
+.explica-coincide .icono { flex: none; }
+
+.explica-nav { display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--border); }
+.explica-nav [hidden] { display: none; }
+
+@media (max-width: 40rem) {
+  .explica { padding: var(--s2); }
+  .explica-lista li { grid-template-columns: 1fr 1fr; }
+  .explica-lista li .explica-barra { grid-column: 1 / -1; }
+  .explica-lista li .explica-cifra { grid-column: 1 / -1; }
+  .explica-l li { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 6px; }
+  .explica-l li .explica-orden { grid-row: 1 / span 2; }
+  .explica-l li .explica-nombre { grid-column: 2; grid-row: 1; }
+  .explica-l li .explica-cifra { grid-column: 3; grid-row: 1; font-size: 12px; }
+  .explica-l li .explica-barra { grid-column: 2 / -1; grid-row: 2; }
+  .explica-pasos button span:not(.explica-num) { display: none; }
+  .explica-pasos button[aria-current] span { display: inline; }
+}
+
 /* --- pie ------------------------------------------------------------------------------------- */
 
 .pie {
