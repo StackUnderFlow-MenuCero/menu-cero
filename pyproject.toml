@@ -12,6 +12,7 @@ dependencies = [
 
 [project.scripts]
 menucero = "menucero.cli:main"
+menucero-generar = "menucero.generador:main"
 
 [dependency-groups]
 dev = [
