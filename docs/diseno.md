@@ -224,10 +224,55 @@ Orden de ingredientes en riesgo: $L = [\text{ING01}, \text{ING02}, \text{ING03}]
 
 ## 7. Análisis de complejidad
 
-*(Se completará en #29 una vez integrados los resultados experimentales de calidad contra fuerza bruta de #24 y los benchmarks de tiempo y memoria con $n \in \{20, 100, 500, 1000\}$ de #27.)*
+Esta sección deriva las cotas teóricas de tiempo y espacio a partir de la implementación real en `src/menucero/prioridad.py`, `src/menucero/voraz.py` y `src/menucero/fuerza_bruta.py`, y las contrasta con los experimentos de eficiencia (#27) y de calidad de aproximación (#24).
 
-Resumen preliminar de las cotas de diseño:
+### 7.1 Algoritmo voraz: complejidad temporal y espacial
 
-- **Voraz (tiempo):** $O(n \log n + E \cdot (k + \log m))$; con recetas de tamaño acotado ($k$ constante), $E = O(m)$ y resulta $O(n \log n + m \log m)$.
-- **Voraz (espacio):** $O(n + m + E)$.
-- **Fuerza bruta (tiempo):** $O(2^m \cdot (n + E \cdot k))$, inviable para $m$ grande.
+Se conservan los parámetros de la sección 2: $n = \lvert I \rvert$ ingredientes vigentes, $m = \lvert J \rvert$ recetas totales, $E = \sum_{j \in J} \lvert \text{ingredientes}(j) \rvert$ pares ingrediente–receta y $k = \max_{j \in J} \lvert \text{ingredientes}(j) \rvert$ ingredientes máximos por receta.
+
+#### Complejidad temporal
+
+| Función / paso | Operación dominante | Costo temporal |
+|---|---|---|
+| `preparar` | Deduplicación de entradas, `separar_caducados`, `reserva_diaria`, `kg_en_riesgo` y construcción del índice invertido `usa` | $O(n + m + E)$ |
+| `ordenar_por_prioridad` (dentro de `preparar`) | Ordenamiento de los ingredientes vigentes por $(-p_i,\; -R_i c_i,\; \text{id})$ mediante Timsort | $O(n \log n)$ |
+| `_obtener_candidatas_ordenadas` (cacheado por criterio) | Filtrado de recetas viables y cálculo de puntaje ($\sum_j \lvert \text{ing}(j) \rvert = E$), más ordenamiento de las recetas en `usa[i]` para cada $i \in L$ | $O\!\left(E + \sum_{i \in L} \lvert \text{usa}[i] \rvert \log \lvert \text{usa}[i] \rvert\right) = O(E \log m)$ |
+| `llenar` (una variante, hasta 2 pasadas) | Copia inicial de `disponible` y `riesgo` ($O(n)$) y recorrido por cada par $(i, j)$ en `candidatas`: `_porciones_posibles` y la actualización de `resto` y `pendiente` recorren los $\le k$ ingredientes de $j$ | $O(n + E \cdot k)$ |
+| `valor_objetivo` | Acumula el consumo por receta activa y evalúa $\sum_i p_i \cdot \min(\text{usado}_i, R_i)$ | $O(n + E)$ |
+| `generar_propuestas` ($k_{\text{prop}} \le 5$ variantes) | Ejecuta `preparar` una sola vez, reutiliza `Estado._candidatas_cache` (como máximo 3 criterios distintos: `base`, `economica`, `eficiencia`), llama `llenar` hasta 5 veces y ordena $\le 5$ resultados | $O(n \log n + E \cdot (k + \log m))$ |
+
+Sumando las fases, el costo en el peor caso de una ejecución completa (`generar_menu` o `generar_propuestas`, ya que $k_{\text{prop}} \le 5$ es constante y `_candidatas_cache` evita reordenar entre variantes que comparten criterio) es:
+
+$$T_{\text{voraz}}(n, m, E, k) = O\!\bigl(n \log n + E \cdot (k + \log m)\bigr)$$
+
+**Caso de recetas de tamaño acotado.** En cocinas y recetarios reales cada platillo utiliza un número acotado de ingredientes ($k = O(1)$, independiente de $n$ y $m$). Bajo esa condición se cumple $E \le k \cdot m = O(m)$, por lo que el segundo término colapsa a $O(m \log m)$ y la cota asintótica se simplifica a:
+
+$$T_{\text{voraz}}(n, m) = O(n \log n + m \log m)$$
+
+#### Complejidad espacial
+
+| Estructura | Contenido | Espacio |
+|---|---|---|
+| `Estado` | Diccionarios `ingredientes`, `p`, `disponible`, `riesgo` y lista `orden` sobre $I$; `recetas` sobre $J$; índice invertido `usa` ($E$ referencias) | $O(n + m + E)$ |
+| `Estado._candidatas_cache` | Tuplas ordenadas por tipo y por ingrediente para los $\le 3$ criterios evaluados | $O(m + E)$ |
+| Variables de `llenar` y salida | Copias locales `resto` y `pendiente` ($O(n)$), diccionario `porciones` ($O(m)$) y hasta 5 objetos `MenuGenerado` ($O(m)$) | $O(n + m)$ |
+
+En conjunto, el algoritmo voraz opera con memoria auxiliar lineal en el tamaño de la instancia:
+
+$$S_{\text{voraz}}(n, m, E) = O(n + m + E)$$
+
+### 7.2 Fuerza bruta: complejidad exponencial e inviabilidad combinatoria
+
+El solver exacto `mejor_subconjunto` (`src/menucero/fuerza_bruta.py`) resuelve exactamente el mismo problema sobre las $m$ recetas candidatas (`demanda_menu_dia > 0`) evaluando cada uno de los $2^m$ subconjuntos posibles mediante máscaras de bits:
+
+1. **Preprocesamiento único:** llama a `preparar` una sola vez ($O(n \log n + E)$) y extrae la lista ordenada de candidatas ($O(m \log m)$).
+2. **Cacheado único de candidatas:** en la primera de las $2^m$ máscaras, `llenar(estado, "base", permitidas=S)` llena `estado._candidatas_cache["base"]` ($O(E \log m)$); todas las iteraciones restantes reutilizan ese ordenamiento ya calculado.
+3. **Evaluación de cada subconjunto ($2^m$ iteraciones):** para cada máscara construye el conjunto `permitidas` ($O(m)$), ejecuta `llenar` recorriendo los pares autorizados ($O(n + E \cdot k)$) y evalúa `valor_objetivo` ($O(n + E)$).
+
+Por lo tanto, el tiempo total en el caso general es $O\!\bigl(n \log n + E \log m + 2^m \cdot (n + E \cdot k)\bigr)$. Con recetas de tamaño acotado ($k$ constante, o agrupando las operaciones por receta bajo $E$), el costo por subconjunto es $O(n + E)$ y la complejidad temporal resulta:
+
+$$T_{\text{FB}}(n, m, E) = O\!\bigl(2^m \cdot (n + E)\bigr)$$
+
+En memoria, `mejor_subconjunto` reutiliza una única instancia de `Estado` y solo conserva el mejor diccionario `porciones` encontrado hasta el momento, por lo que su complejidad espacial sigue siendo $O(n + m + E)$ (no exponencial).
+
+**Por qué es inviable para $m$ grande.** Cada receta candidata adicional **duplica** el espacio de búsqueda ($2^{m+1} = 2 \cdot 2^m$), y cuando además crece el tamaño de la instancia ($n$ y $E$) aumenta también el factor polinomial $(n + E)$ dentro de cada evaluación. Con $m = 20$ existen $2^{20} = 1\,048\,576$ subconjuntos y el cálculo ya toma decenas de segundos; en un recetario completo de escala realista ($m = 100$ o $m = 200$), $2^{100} \approx 1.27 \times 10^{30}$ y $2^{200} \approx 1.61 \times 10^{60}$ hacen físicamente imposible completar la búsqueda antes de que caduquen los ingredientes o incluso en escalas cosmológicas. Por esta razón el módulo fija el tope explícito `MAX_RECETAS = 20` y descarta la búsqueda exacta para operación real.
