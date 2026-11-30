@@ -399,8 +399,9 @@
       <pre><code>git clone {{ repo }}.git
 cd menu-cero
 uv sync
-uv run python prototipo/voraz_v0.py data/demo --hoy {{ demo_fecha }}   # menú del día de la demostración
-uv run python scripts/simular.py                                    # regenera resultados/</code></pre>
+uv run menucero                                                  # abre el prototipo en el navegador (Streamlit)
+uv run python scripts/simular.py                                 # regenera resultados/
+uv run python prototipo/voraz_v0.py data/demo --hoy {{ demo_fecha }}   # prototipo v0, la versión inicial</code></pre>
     </section>
 
     <section id="evidencias">
