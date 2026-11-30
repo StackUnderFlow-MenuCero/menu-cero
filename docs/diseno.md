@@ -330,3 +330,54 @@ Los experimentos de eficiencia (#27, `scripts/benchmark.py`) midieron por separa
 - **Pendiente exponencial confirmada:** para $m \ge 10$, cada receta candidata adicional multiplica el tiempo mediano por $2^{1.1089} \approx 2.16\times$ (`2.1568×`). El exponente es levemente mayor a $1.0$ porque junto con $m$ también crecen linealmente $n = 3m$ y $E$, manifestando con precisión el producto teórico $2^m \cdot (n + E)$.
 - **RAM acotada vs. tiempo explosivo:** aunque el tiempo de fuerza bruta crece en cinco órdenes de magnitud entre $m = 4$ (`0.25 ms`) y $m = 20$ (`63.16 s`), su pico de memoria apenas pasa de `12.88 KiB` a `41.78 KiB`, validando que el espacio sigue siendo $O(n + m + E)$.
 - **Brecha operativa:** en escala real de catálogo grande ($n = 1\,000,\; m = 200$), el voraz genera hasta 5 propuestas en **`9.76 ms`**, mientras la búsqueda exacta requeriría del orden de **$2.13 \times 10^{54}$ años** según la tendencia medida.
+
+### 7.4 Calidad de aproximación: por qué el voraz no garantiza el óptimo
+
+Como se estableció en la sección 4, Menú Cero resuelve una **variante multidimensional y acotada de la mochila 0/1** (un tope de capacidad $a_i$ por cada ingrediente y cotas $M_j$ por receta). Al ser un algoritmo voraz sin retroceso (*backtracking*), decide localmente en dos niveles:
+
+1. Prioriza ingredientes de mayor urgencia $p_i$ y recorre las pasadas en orden fijo (`fijo` antes que `secundaria`).
+2. Dentro de cada ingrediente asigna de inmediato el máximo de porciones posible a la receta de mayor puntaje local, sin anticipar qué recursos compartidos bloqueará a recetas posteriores.
+
+Cuando dos o más recetas compiten por un ingrediente limitante (sea urgente o incluso un insumo sano $R_h = 0$ pero escaso), aceptar primero una receta con puntaje puntual alto —o una receta fija poco valiosa antes de la pasada secundaria— puede impedir combinaciones posteriores de mayor suma global $V(x)$.
+
+#### Resumen experimental por tamaño (`resultados/calidad.csv`)
+
+El script `scripts/calidad.py` comparó `generar_menu(..., variante="base")` contra el óptimo exacto de `mejor_subconjunto` en **30 instancias sintéticas** con $m \in \{6, \dots, 14\}$ recetas candidatas y $n = 3m$ ingredientes (`hoy = 2026-11-25`):
+
+| Recetas ($m$) | Ingredientes ($n$) | Instancias | Voraz = óptimo | Cociente promedio (%) | Peor caso (%) | Mediana voraz (ms) | Mediana FB (ms) | Factor FB / voraz |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 6 | 18 | 4 | 4 de 4 | 100.0 | 100.0 | 0.114 | 1.18 | 10.4× |
+| 7 | 21 | 4 | 2 de 4 | 97.7 | 92.3 | 0.118 | 2.83 | 24.0× |
+| 8 | 24 | 4 | 4 de 4 | 100.0 | 100.0 | 0.126 | 5.80 | 46.0× |
+| 9 | 27 | 3 | 1 de 3 | 87.2 | **79.9** | 0.129 | 10.41 | 80.7× |
+| 10 | 30 | 3 | 1 de 3 | 96.7 | 93.2 | 0.164 | 26.51 | 162.1× |
+| 11 | 33 | 3 | 3 de 3 | 100.0 | 100.0 | 0.156 | 45.57 | 293.1× |
+| 12 | 36 | 3 | 3 de 3 | 100.0 | 100.0 | 0.168 | 95.12 | 567.9× |
+| 13 | 39 | 3 | 0 de 3 | 94.4 | 86.1 | 0.203 | 264.31 | 1,303.3× |
+| 14 | 42 | 3 | 2 de 3 | 99.8 | 99.3 | 0.206 | 472.80 | **2,292×** |
+| **Global (6–14)** | **18–42** | **30** | **20 de 30 (66.7 %)** | **97.5** | **79.9** | — | — | — |
+
+*Fuente: `resultados/calidad.csv` (instancias generadas con `m = 6..14`, `n = 3m`).*
+
+- En **20 de 30** instancias el voraz alcanzó exactamente el óptimo global; la mediana de los cocientes $V_{\text{voraz}} / V_{\text{óptimo}}$ es **100.0 %** y el promedio global es **97.5 %** (pérdida promedio de `2.5 %`).
+- Ya en $m = 14$ ($n = 42$), el costo de garantizar ese `0.2 %`–`2.5 %` restante de optimalidad mediante fuerza bruta supone multiplicar el tiempo mediano por **`2,292×`** (`472.80 ms` frente a `0.206 ms`).
+
+#### Análisis del peor caso observado: instancia 22 (semilla 39, $m = 9$, 79.9 %)
+
+El menor cociente de todo el experimento ocurre en la **instancia 22** (`semilla = 39`, $n = 27,\; m = 9$), donde el voraz `base` obtiene **$V_{\text{voraz}} = 4.307958$** frente al óptimo exacto **$V_{\text{óptimo}} = 5.394683$** (**79.86 %**, una brecha de **20.14 %**). Al trazar paso a paso la ejecución sobre esta instancia se observan **dos bloqueos miopes acoplados**:
+
+1. **Estrangulamiento de un ingrediente urgente compartido (`ING0001`):** `ING0001` ($p = 1.0$, vence hoy) dispone de apenas `0.394 kg` (todo en riesgo). Al atender primero a `ING0009` ($p = 1.0$, `0.963 kg` en riesgo), la única receta `fijo` disponible es `REC0009`, que tiene el puntaje local más alto (`0.5711`) pero exige `0.248 kg` de `ING0001` por porción. El voraz asigna **1 porción** de `REC0009`, consumiendo `0.248 kg` de `ING0001` y dejando solo `0.146 kg`. Con ello estrangula a `REC0008` (`fijo`, puntaje `0.2112`), que únicamente necesita `0.053 kg` de `ING0001` por porción: en lugar de **7 porciones** (`0.371 kg` de `ING0001`), solo alcanza **2 porciones** (`0.106 kg`), dejando sin rescatar gran parte de `ING0020` (aportación `0.1153` vs `0.2947`) y de `ING0025` (`0.0987` vs `0.3453`).
+2. **Agotamiento de un insumo sano compartido entre pasadas (`ING0007`):** `ING0007` no está en riesgo ($R = 0$), pero su existencia total es limitada (`1.588 kg`). Durante la pasada `fijo`, además de `REC0005` (`0.060 kg`), `REC0006` (`0.416 kg`) y `REC0009` (`0.064 kg`), el voraz asigna **6 porciones** de `REC0007` (puntaje bajo `0.0708`, orientada a ingredientes de menor urgencia como `ING0012` con $p = 0.1111$ o `ING0019` con $p = 0.1250$), consumiendo **`0.906 kg`** de `ING0007`. Al terminar la pasada `fijo`, solo quedan `0.142 kg` disponibles de `ING0007`, menos de los `0.150 kg` requeridos por una sola porción de `REC0001` (`secundaria`, puntaje `0.3527`).
+
+En cambio, el subconjunto óptimo encontrado por fuerza bruta **excluye `REC0007` y `REC0009`**. Con ello libera `0.248 kg` de `ING0001` para subir `REC0008` de 2 a **7 porciones**, y conserva `1.112 kg` de `ING0007` para habilitar **4 porciones** de `REC0001` (`0.600 kg` de `ING0007`) en la pasada `secundaria`, rescatando `0.816 kg` de `ING0009` ($p = 1.0$, aportación `0.8160` vs `0.2390`) y `0.896 kg` adicionales de `ING0022` (`0.3857` vs `0.0870`).
+
+**Alcance de las variantes en instancias subóptimas.** Al evaluar las 5 variantes de `generar_propuestas` sobre las 10 instancias subóptimas de `resultados/calidad.csv` (incluida la semilla 39), ninguna supera el valor de `base`: `sin_principal` excluye la receta con más porciones (`REC0003` con 9 porciones en la semilla 39, no `REC0007` ni `REC0009`), mientras que `economica` y `eficiencia` generan exactamente la misma asignación de porciones que `base` (descartándose por duplicadas) sin alterar la precedencia `fijo → secundaria`. Aun así, el promedio de **97.5 %** del óptimo con crecimiento cuasi-lineal $O(n \log n + m \log m)$ justifica elegir el voraz frente a un algoritmo exacto de tiempo exponencial.
+
+### 7.5 Reproducibilidad
+
+Las cifras y gráficas documentadas en esta sección se regeneran directamente desde la raíz del repositorio con:
+
+```bash
+uv run python scripts/calidad.py    # genera resultados/calidad.csv (#24)
+uv run python scripts/benchmark.py  # genera resultados/benchmark.csv y las 3 gráficas (#27)
+```
