@@ -214,6 +214,20 @@
       <div id="sim-resultado" hidden>
         {{ visor }}
       </div>
+      <div class="explica-llamado" id="sim-explica-llamado" hidden>
+        <div>
+          <h3>¿Cómo armó el voraz este menú?</h3>
+          <p>
+            Con tus datos y un día a la vez: cómo saca las prioridades, los kg en riesgo y los puntajes, y cómo
+            arma el menú del día decisión por decisión. Es el mismo código de
+            <code>src/menucero/voraz.py</code> que corre en la simulación.
+          </p>
+        </div>
+        <button type="button" class="boton" id="sim-explicar" data-icono="play" aria-expanded="false" aria-controls="sim-explica">
+          Ver paso a paso cómo decide el voraz
+        </button>
+      </div>
+      <div class="explica" id="sim-explica" hidden></div>
       <p class="aviso sim-bloqueo" role="alert" hidden></p>
       <div class="sim-navegacion" hidden>
         <button type="button" class="boton secundario" data-ir="anterior" data-icono="arrow-left">Retroceder</button>
@@ -252,6 +266,7 @@
           <li><a href="{{ repo }}">Repositorio</a></li>
           <li><a href="{{ repo }}/issues/51">Issue #51</a></li>
           <li><a href="{{ repo }}/blob/main/scripts/simulador_web.py">simulador_web.py</a></li>
+          <li><a href="{{ repo }}/blob/main/src/menucero/explicacion.py">explicacion.py</a></li>
         </ul>
       </div>
     </div>
@@ -264,6 +279,7 @@
   <script id="config-simulador" type="application/json">{"pyodide": "{{ pyodide }}", "paquete": "{{ paquete }}"}</script>
   <script src="sitio.js" defer></script>
   <script src="visor.js" defer></script>
+  <script src="explicacion.js" defer></script>
   <script src="simulador.js" defer></script>
 </body>
 </html>

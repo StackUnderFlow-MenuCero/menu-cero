@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -156,6 +156,50 @@ def test_los_errores_llegan_como_mensaje(catalogo, ejemplos, cambio, texto):
     assert texto in respuesta["error"]
 
 
+# --- el voraz paso a paso -------------------------------------------------------------------
+
+
+def test_el_paso_a_paso_explica_el_menu_de_cada_dia_de_b(catalogo, ejemplos):
+    """La explicación de cada día llega al mismo menú que la corrida B que se ve."""
+    for r in ejemplos:
+        corrida = sw.simular_restaurante(catalogo, r, HOY)["escenarios"][0]
+        for dia in range(1, r["dias"] + 1):
+            e = sw.explicar_dia(catalogo, r, HOY, dia)
+            assert e["coincide"] is True
+            assert e["porciones"] == corrida["B"][dia - 1]["menu"]
+            assert e["dia"] == dia
+            assert e["fecha"] == (HOY + timedelta(days=dia - 1)).isoformat()
+
+
+def test_el_paso_a_paso_usa_el_inventario_que_queda_ese_dia(catalogo, ejemplos):
+    r = ejemplos[0]
+    corrida = sw.simular_restaurante(catalogo, r, HOY)["escenarios"][0]
+    ids = [f["id"] for f in sw.explicar_dia(catalogo, r, HOY, 1)["ingredientes"]]
+    for dia in (1, 2, 3):
+        e = sw.explicar_dia(catalogo, r, HOY, dia)
+        kg = {f["id"]: f["kg"] for f in e["ingredientes"]}
+        stock = corrida["B"][dia - 1]["stock"]
+        assert [kg[i] for i in ids] == pytest.approx(stock, abs=1e-3)
+
+
+def test_el_paso_a_paso_por_el_puente(catalogo, ejemplos):
+    sw.iniciar(json.dumps(catalogo))
+    base = {"accion": "explicar", "restaurante": ejemplos[1], "hoy": "2026-11-25"}
+    respuesta = json.loads(sw.ejecutar(json.dumps({**base, "dia": 2})))
+    assert respuesta["ok"] is True and respuesta["dia"] == 2
+    assert {"ingredientes", "orden", "recetas", "eventos", "porciones"} <= set(respuesta)
+    fuera = json.loads(sw.ejecutar(json.dumps({**base, "dia": 99})))
+    assert fuera["ok"] is False and "de 1 a 7" in fuera["error"]
+
+
+def test_el_paso_a_paso_solo_explica_el_voraz_principal(catalogo, ejemplos):
+    def otro(ingredientes, recetas, hoy):
+        return {}
+
+    with pytest.raises(ValueError, match="voraz"):
+        sw.explicar_dia(catalogo, ejemplos[0], HOY, 1, generador=otro)
+
+
 def test_un_ingrediente_repetido_es_un_error(catalogo, ejemplos):
     r = ejemplos[0]
     with pytest.raises(ValueError, match="dos veces"):
@@ -200,6 +244,7 @@ print(simulador_web.iniciar(catalogo))
 ejemplo = simulador_web.restaurantes_ejemplo(json.loads(catalogo))[0]
 peticion = {"accion": "simular", "restaurante": ejemplo, "hoy": "2026-11-25"}
 print(simulador_web.ejecutar(json.dumps(peticion)))
+print(simulador_web.ejecutar(json.dumps({**peticion, "accion": "explicar", "dia": 1})))
 """
 
 
@@ -224,13 +269,22 @@ def test_el_paquete_para_el_navegador_corre_solo(tmp_path, catalogo, ejemplos):
     esperado = sw.simular_restaurante(catalogo, ejemplos[0], HOY)
     assert respuesta["ok"] is True
     assert respuesta["escenarios"] == json.loads(json.dumps(esperado["escenarios"]))
+    explicacion = json.loads(salida[2])
+    assert explicacion["ok"] is True and explicacion["coincide"] is True
 
 
 def test_la_vista_del_simulador_se_construye(tmp_path):
     pagina.construir(tmp_path, con_pruebas=False)
     html = (tmp_path / "simulador.html").read_text(encoding="utf-8")
     assert not pagina.MARCA.search(html)  # el JSON sí lleva «}}», pero ninguna marca sin llenar
-    for ruta in ("simulador.js", "visor.js", "sitio.js", "estilo.css", pagina.PAQUETE):
+    for ruta in (
+        "simulador.js",
+        "visor.js",
+        "explicacion.js",
+        "sitio.js",
+        "estilo.css",
+        pagina.PAQUETE,
+    ):
         assert (tmp_path / ruta).is_file(), ruta
     for id_ in ("catalogo", "restaurantes-ejemplo", "config-simulador"):
         m = re.search(rf'<script id="{id_}" type="application/json">(.*?)</script>', html, re.S)
@@ -257,3 +311,5 @@ def test_el_simulador_va_por_pasos(tmp_path):
         assert f'href="#{id_}"' in html, id_  # la guía de pasos enlaza a cada uno
     assert 'id="sim-simular"' in secciones[3][2]
     assert 'id="visor"' in secciones[4][2]
+    assert 'id="sim-explicar"' in secciones[4][2] and 'id="sim-explica"' in secciones[4][2]
+    assert html.index('src="explicacion.js"') < html.index('src="simulador.js"')

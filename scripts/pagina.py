@@ -57,6 +57,7 @@ SITIO_JS = RAIZ / "pagina" / "sitio.js"
 VISOR_HTML = RAIZ / "pagina" / "visor.html"
 SIMULADOR = RAIZ / "pagina" / "simulador.html"
 SIMULADOR_JS = RAIZ / "pagina" / "simulador.js"
+EXPLICACION_JS = RAIZ / "pagina" / "explicacion.js"
 CATALOGO = RAIZ / "data" / "catalogo.json"
 PAQUETE = "py/menucero-web.zip"
 PYODIDE = "0.29.5"
@@ -866,6 +867,7 @@ def construir(salida: Path, con_pruebas: bool = True, resultados: Path = RESULTA
     shutil.copy2(ESTILO, salida / "estilo.css")
     shutil.copy2(VISOR, salida / "visor.js")
     shutil.copy2(SIMULADOR_JS, salida / "simulador.js")
+    shutil.copy2(EXPLICACION_JS, salida / "explicacion.js")
     shutil.copy2(SITIO_JS, salida / "sitio.js")
     paquete_python(salida / PAQUETE)
     simulador = llenar(SIMULADOR.read_text(encoding="utf-8"), valores_simulador())

@@ -311,6 +311,61 @@ def simular_restaurante(
     }
 
 
+# --- el voraz paso a paso ----------------------------------------------------------------
+
+
+def explicar_dia(
+    catalogo: Catalogo,
+    restaurante: Mapping,
+    hoy: date,
+    dia: int,
+    generador: Callable | None = None,
+) -> dict:
+    """Cómo armó el voraz el menú del día ``dia`` (1 = el primero) de la corrida B.
+
+    Repite la corrida B de ``simular_restaurante`` (misma semilla, mismos clientes) y
+    explica la llamada al voraz de ese día con el inventario que recibió, que ya
+    descuenta lo usado y lo caducado en los días anteriores.
+    """
+    dias = int(restaurante.get("dias", 7))
+    if not 1 <= dia <= dias:
+        raise ValueError(f"El día debe ir de 1 a {dias}.")
+    generador = generador or voraz_por_omision()
+    if getattr(generador, "__module__", "") != "menucero.voraz":
+        raise ValueError("El paso a paso explica el voraz (#20), y este simulador usa otro.")
+    from menucero.explicacion import explicar
+
+    ingredientes, recetas = modelos(catalogo, restaurante, hoy)
+    llamadas: list[tuple[list, list, date]] = []
+
+    def observado(ings: list, recs: list, fecha: date):
+        llamadas.append((ings, recs, fecha))
+        return generador(ings, recs, fecha)
+
+    corrida = simular(
+        ingredientes,
+        recetas,
+        hoy,
+        dias=dias,
+        escenario="B",
+        semilla=int(restaurante.get("semilla", 1)),
+        ruido=bool(restaurante.get("ruido", True)),
+        generador=observado,
+    )
+    ings, recs, fecha = llamadas[dia - 1]
+    nombres = {i: datos["nombre"] for i, datos in catalogo["ingredientes"].items()}
+    explicacion = explicar(ings, recs, fecha, nombres)
+    explicacion.update(
+        {
+            "dia": dia,
+            "fecha_corta": fecha_corta(fecha),
+            "voraz": nombre_voraz(generador),
+            "coincide": explicacion["porciones"] == corrida.menus[dia - 1],
+        }
+    )
+    return explicacion
+
+
 # --- descarga en los CSV oficiales -------------------------------------------------------
 
 
@@ -391,7 +446,7 @@ def iniciar(texto_catalogo: str) -> str:
 def ejecutar(peticion: str) -> str:
     """Atiende una petición JSON de ``simulador.js`` y responde en JSON.
 
-    ``accion`` es ``"simular"``, ``"aleatorizar"`` o ``"csv"``. Si los datos no se
+    ``accion`` es ``"simular"``, ``"explicar"``, ``"aleatorizar"`` o ``"csv"``. Si los datos no se
     pueden usar, responde ``{"ok": false, "error": "..."}`` en vez de fallar.
     """
     if _catalogo is None:
@@ -401,6 +456,9 @@ def ejecutar(peticion: str) -> str:
         if p["accion"] == "simular":
             hoy = date.fromisoformat(p["hoy"])
             respuesta = simular_restaurante(_catalogo, p["restaurante"], hoy)
+        elif p["accion"] == "explicar":
+            hoy = date.fromisoformat(p["hoy"])
+            respuesta = explicar_dia(_catalogo, p["restaurante"], hoy, int(p["dia"]))
         elif p["accion"] == "aleatorizar":
             r = p["restaurante"]
             respuesta = {"inventario": aleatorizar(_catalogo, r["platillos"], int(p["semilla"]))}
