@@ -276,3 +276,57 @@ $$T_{\text{FB}}(n, m, E) = O\!\bigl(2^m \cdot (n + E)\bigr)$$
 En memoria, `mejor_subconjunto` reutiliza una única instancia de `Estado` y solo conserva el mejor diccionario `porciones` encontrado hasta el momento, por lo que su complejidad espacial sigue siendo $O(n + m + E)$ (no exponencial).
 
 **Por qué es inviable para $m$ grande.** Cada receta candidata adicional **duplica** el espacio de búsqueda ($2^{m+1} = 2 \cdot 2^m$), y cuando además crece el tamaño de la instancia ($n$ y $E$) aumenta también el factor polinomial $(n + E)$ dentro de cada evaluación. Con $m = 20$ existen $2^{20} = 1\,048\,576$ subconjuntos y el cálculo ya toma decenas de segundos; en un recetario completo de escala realista ($m = 100$ o $m = 200$), $2^{100} \approx 1.27 \times 10^{30}$ y $2^{200} \approx 1.61 \times 10^{60}$ hacen físicamente imposible completar la búsqueda antes de que caduquen los ingredientes o incluso en escalas cosmológicas. Por esta razón el módulo fija el tope explícito `MAX_RECETAS = 20` y descarta la búsqueda exacta para operación real.
+
+### 7.3 Contraste entre la teoría y las gráficas del benchmark
+
+Los experimentos de eficiencia (#27, `scripts/benchmark.py`) midieron por separado el tiempo con `time.perf_counter_ns` (`gc.disable()` y calentamiento previo) y el pico de memoria con `tracemalloc`, en un equipo con `11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz` y Python `3.13.17` (`hoy = 2026-11-25`).
+
+#### Algoritmo voraz (`generar_propuestas`, 5 variantes)
+
+| Ingredientes ($n$) | Recetas ($m$) | Mediana (ms) | Rango intercuartil $[p_{25}, p_{75}]$ (ms) | Pico de RAM (KiB) | KiB / ingrediente |
+|---:|---:|---:|---:|---:|---:|
+| 20 | 10 | 0.2935 | [0.2417, 0.3764] | 20.39 | 1.02 |
+| 100 | 20 | 0.8537 | [0.8267, 0.9319] | 74.08 | 0.74 |
+| 500 | 100 | 4.7043 | [4.5459, 4.9877] | 334.58 | 0.67 |
+| 1000 | 200 | **9.7562** | [9.5811, 10.2907] | **666.30** | 0.67 |
+
+*Fuente: `resultados/benchmark.csv` (5 semillas × 30 repeticiones por punto).*
+
+![Tiempo del algoritmo voraz contra el tamaño de entrada n](../resultados/tiempo_vs_n.png)
+
+**Lectura de tiempo (`tiempo_vs_n.png`):**
+
+- De $n = 20$ a $n = 100$ el tamaño se multiplica por $5\times$, pero el tiempo solo crece $2.91\times$ (pendiente log-log `0.663`): en instancias muy pequeñas dominan las constantes fijas de Python (llamadas a función, creación de diccionarios y objetos `MenuGenerado` en 5 variantes).
+- En la región asintótica ($n = 100 \to 500 \to 1000$) los incrementos pasan a ser de $5.51\times$ (para $5\times$ tamaño) y $2.07\times$ (para $2\times$ tamaño), arrojando una pendiente log-log global de **`1.058`** entre $n = 100$ y $n = 1000$. Esa pendiente ligeramente superior a `1.0` concuerda con la cota cuasi-lineal $O(n \log n + m \log m)$ y mantiene las 5 propuestas completas por debajo de `10 ms` incluso con $1\,000$ ingredientes y $200$ recetas.
+
+![Pico de memoria RAM del algoritmo voraz contra n](../resultados/ram_vs_n.png)
+
+**Lectura de memoria (`ram_vs_n.png`):**
+
+- El pico asignado bajo `tracemalloc` pasa de `20.39 KiB` ($n = 20$) a `666.30 KiB` ($n = 1000$), estabilizando la razón memoria/ingrediente en **`0.67 KiB/ingrediente`** (`0.6692` en $n = 500$ y `0.6663` en $n = 1000$). Esta razón constante confirma experimentalmente la complejidad espacial lineal $O(n + m + E)$.
+
+#### Fuerza bruta (`mejor_subconjunto`) y contraste exponencial
+
+| Recetas ($m$) | Ingredientes ($n$) | Tiempo mediano (ms) | Pico de RAM (KiB) | Origen |
+|---:|---:|---:|---:|---|
+| 4 | 12 | 0.2467 | 12.88 | Medido |
+| 6 | 18 | 1.0834 | 18.53 | Medido |
+| 8 | 24 | 5.1404 | 23.23 | Medido |
+| 10 | 30 | 26.7977 | 26.11 | Medido |
+| 12 | 36 | 121.0808 | 28.25 | Medido |
+| 14 | 42 | 545.0038 | 30.66 | Medido |
+| 16 | 48 | 2,092.0990 | 36.54 | Medido |
+| 18 | 54 | 11,396.9759 | 38.54 | Medido |
+| 20 | 60 | **63,159.5943** | **41.78** | Medido |
+| 100 | 500 | `2.7871e+31` | — | Extrapolado ($\approx 8.83 \times 10^{20}$ años) |
+| 200 | 1000 | **`6.7086e+64`** | — | Extrapolado ($\approx 2.13 \times 10^{54}$ años) |
+
+*Fuente: `resultados/benchmark.csv`. La extrapolación ajusta $\log_2(t_{\text{ms}}) = -6.4323 + 1.1089 \cdot m$ sobre $m \ge 10$.*
+
+![Comparación de tiempo entre el algoritmo voraz y fuerza bruta](../resultados/voraz_vs_fuerza_bruta.png)
+
+**Contraste directo teoría vs. mediciones (`voraz_vs_fuerza_bruta.png`):**
+
+- **Pendiente exponencial confirmada:** para $m \ge 10$, cada receta candidata adicional multiplica el tiempo mediano por $2^{1.1089} \approx 2.16\times$ (`2.1568×`). El exponente es levemente mayor a $1.0$ porque junto con $m$ también crecen linealmente $n = 3m$ y $E$, manifestando con precisión el producto teórico $2^m \cdot (n + E)$.
+- **RAM acotada vs. tiempo explosivo:** aunque el tiempo de fuerza bruta crece en cinco órdenes de magnitud entre $m = 4$ (`0.25 ms`) y $m = 20$ (`63.16 s`), su pico de memoria apenas pasa de `12.88 KiB` a `41.78 KiB`, validando que el espacio sigue siendo $O(n + m + E)$.
+- **Brecha operativa:** en escala real de catálogo grande ($n = 1\,000,\; m = 200$), el voraz genera hasta 5 propuestas en **`9.76 ms`**, mientras la búsqueda exacta requeriría del orden de **$2.13 \times 10^{54}$ años** según la tendencia medida.
