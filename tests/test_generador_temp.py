@@ -57,10 +57,13 @@ def test_rechaza_parametros_invalidos():
 
 
 def test_obtener_generador_usa_oficial_si_existe(monkeypatch):
-    assert generador_temp.obtener_generador() is generador_temp.generar
+    assert generador_temp.obtener_generador() is generador_oficial.generar
 
     def falso_generar(n, m, semilla, hoy, fraccion_por_vencer=0.2):
         return [], []
 
     monkeypatch.setattr(generador_oficial, "generar", falso_generar, raising=False)
     assert generador_temp.obtener_generador() is falso_generar
+
+    monkeypatch.delattr(generador_oficial, "generar")
+    assert generador_temp.obtener_generador() is generador_temp.generar
