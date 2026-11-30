@@ -108,10 +108,12 @@ def test_el_historial_separa_el_numero_de_pr_y_escapa_el_texto():
         "da90ce3\t2026-11-24\tdocs: Análisis (#48)\n"
         "d343f0b\t2026-11-15\tInitial commit\n"
         "abc1234\t2026-11-20\tfix: <script> en el asunto (#7)\n"
+        "d79f956\t2026-11-29\tMerge pull request #60 from org/docs/readme\tdocs: README\t\n"
     )
     cambios = pagina.parsear_historial(texto)
-    assert [c["pr"] for c in cambios] == ["48", "", "7"]
+    assert [c["pr"] for c in cambios] == ["48", "", "7", "60"]
     assert cambios[0]["asunto"] == "docs: Análisis"
+    assert cambios[3]["asunto"] == "docs: README"  # el título del PR, no «Merge pull request»
 
     tabla = pagina.tabla_historial(cambios)
     assert "/pull/48" in tabla and "/commit/d343f0b" in tabla

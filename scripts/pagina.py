@@ -69,7 +69,8 @@ FIGURAS = ("merma_a_vs_b.png", "desperdicio_evitado.png", "sensibilidad_venta.pn
 DESCARGAS = ("simulacion.csv", "resumen.csv", "sensibilidad_venta.csv")
 T95 = {30: 2.045}  # t de Student al 95 % según el número de corridas
 MARCA = re.compile(r"\{\{\s*(\w+)\s*\}\}")
-PR = re.compile(r"\s*\(#(\d+)\)$")
+PR = re.compile(r"\s*\(#(\d+)\)$")  # unido con squash: «asunto (#N)»
+MERGE = re.compile(r"^Merge pull request #(\d+) from \S+$")  # unido con merge
 SEMILLA_VISOR = 1
 DIAS_VISOR = 7
 DESCRIPCIONES = {
@@ -664,19 +665,22 @@ def archivos_fuerza_bruta(resultados: Path = RESULTADOS) -> list[str]:
 
 
 def parsear_historial(texto: str) -> list[dict[str, str]]:
-    """Líneas ``hash<TAB>fecha<TAB>asunto`` de ``git log`` → cambios con su PR."""
+    """Líneas ``hash<TAB>fecha<TAB>asunto[<TAB>cuerpo]`` de ``git log`` → cambios con su PR.
+
+    Un PR unido con squash termina en ``(#N)``. Uno unido con merge se llama
+    «Merge pull request #N from …» y GitHub guarda el título del PR en el cuerpo.
+    """
     cambios = []
     for linea in texto.strip().splitlines():
-        corto, fecha, asunto = linea.split("\t", 2)
-        m = PR.search(asunto)
-        cambios.append(
-            {
-                "commit": corto,
-                "fecha": fecha,
-                "asunto": PR.sub("", asunto),
-                "pr": m.group(1) if m else "",
-            }
-        )
+        corto, fecha, asunto, *resto = linea.split("\t", 3)
+        cuerpo = resto[0].split("\t")[0].strip() if resto else ""
+        if m := MERGE.match(asunto):
+            pr, asunto = m.group(1), cuerpo or asunto
+        elif m := PR.search(asunto):
+            pr, asunto = m.group(1), PR.sub("", asunto)
+        else:
+            pr = ""
+        cambios.append({"commit": corto, "fecha": fecha, "asunto": asunto, "pr": pr})
     return cambios
 
 
@@ -691,8 +695,12 @@ def _git(*args: str) -> str | None:
 
 
 def historial() -> list[dict[str, str]]:
-    texto = _git("log", "--first-parent", "--date=short", "--format=%h%x09%ad%x09%s", "HEAD")
-    return parsear_historial(texto) if texto else []
+    formato = "--format=%h%x09%ad%x09%s%x09%b%x1e"  # el cuerpo trae el título de los merges
+    texto = _git("log", "--first-parent", "--date=short", formato, "HEAD")
+    if not texto:
+        return []
+    registros = (r.strip("\n").replace("\n", "\t") for r in texto.split("\x1e"))
+    return parsear_historial("\n".join(r for r in registros if r))
 
 
 def tabla_historial(cambios: list[dict[str, str]]) -> str:
